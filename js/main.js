@@ -12,10 +12,10 @@
 
   /* ---------- 画质档位 ---------- */
   const QUALITY = {
-    low: { cap: 140000, density: 0.6, emit: 0.5, dpr: 1 },
-    medium: { cap: 320000, density: 0.85, emit: 0.8, dpr: 1.25 },
-    high: { cap: 640000, density: 1, emit: 1, dpr: 1.5 },
-    ultra: { cap: 1300000, density: 1.3, emit: 1.5, dpr: 2 },
+    low: { cap: 140000, density: 0.6, emit: 0.5, dpr: 1, msaa: 0 },
+    medium: { cap: 320000, density: 0.85, emit: 0.8, dpr: 1.25, msaa: 2 },
+    high: { cap: 640000, density: 1, emit: 1, dpr: 1.5, msaa: 4 },
+    ultra: { cap: 1300000, density: 1.3, emit: 1.5, dpr: 2, msaa: 4 },
   };
 
   const state = {
@@ -42,6 +42,7 @@
     else if (name === 'pop') SFX.pop(d);
     else if (name === 'crackle') SFX.crackle(d, d.n);
     else if (name === 'fountain') SFX.fountain(d);
+    else if (name === 'dragon') { SFX.dragon(d); hudShell.textContent = '金龙出水 · 身长约 350 m · 约 3000 个光点编队'; }
   };
 
   function applyWind() {
@@ -53,7 +54,7 @@
     state.quality = id;
     if (Math.abs(sim.ring.cap - q.cap) > 4096) sim.setRing(q.cap);     // 换档会清空现有火星
     sim.density = q.density; sim.emitBase = q.emit; sim.emitAdapt = 1;
-    renderer.dprCap = q.dpr;
+    renderer.dprCap = q.dpr; renderer.samples = q.msaa;
   }
   applyWind(); applyQuality('high');
 
@@ -183,7 +184,8 @@
       if (fps < 42) sim.emitAdapt = Math.max(0.3, sim.emitAdapt * 0.85);
       else if (fps > 54) sim.emitAdapt = Math.min(1, sim.emitAdapt * 1.08);
       slowTicks = fps < 33 ? slowTicks + 1 : 0;
-      if (slowTicks >= 6 && renderer.dprCap > 0.75) { renderer.dprCap -= 0.25; slowTicks = 0; }
+      if (slowTicks >= 6 && renderer.samples > 0) { renderer.samples = 0; slowTicks = 0; }      // 先关抗锯齿，再降分辨率
+      else if (slowTicks >= 6 && renderer.dprCap > 0.75) { renderer.dprCap -= 0.25; slowTicks = 0; }
     }
     if (statT > 0.3) {
       statT = 0;
@@ -214,6 +216,7 @@
     p.x = e.clientX; p.y = e.clientY;
     if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (cam.cine) setCine(false);
       if (pinch > 0 && d > 0) cam.zoom(pinch / d);
       pinch = d;
       return;
@@ -223,6 +226,7 @@
     drag.lx = e.clientX; drag.ly = e.clientY;
     if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) drag.moved = true;
     if (drag.moved) {
+      if (cam.cine) setCine(false);          // 用户一上手就交还控制权
       if (drag.button === 2 || drag.shift) cam.pan(dx, dy);
       else cam.orbit(dx, dy);
       uiCanvas.style.cursor = 'grabbing';
@@ -243,7 +247,7 @@
   uiCanvas.addEventListener('pointerup', pointerEnd);
   uiCanvas.addEventListener('pointercancel', pointerEnd);
   uiCanvas.addEventListener('contextmenu', e => e.preventDefault());
-  uiCanvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
+  uiCanvas.addEventListener('wheel', e => { e.preventDefault(); if (cam.cine) setCine(false); cam.zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
 
   function onClick(x, y) {
     const r = cam.ray((x / W) * 2 - 1, 1 - (y / H) * 2);
@@ -287,12 +291,18 @@
       fireAt([rand(-60, 60), FW.stdHeight(caliber()) * state.heightMul, rand(-15, 15)]);
     }
   }
-  let groundLabel = false;
+  let groundLabel = false, specialLabel = false;
   FW.TYPES.forEach((t, i) => {
     if (t.ground && !groundLabel) {
       groundLabel = true;
       const lab = document.createElement('div');
       lab.className = 'type-sep'; lab.textContent = '地面效果';
+      typeGrid.appendChild(lab);
+    }
+    if (t.special && !specialLabel) {
+      specialLabel = true;
+      const lab = document.createElement('div');
+      lab.className = 'type-sep'; lab.textContent = '压轴节目';
       typeGrid.appendChild(lab);
     }
     const card = document.createElement('div');
@@ -336,18 +346,18 @@
     auto: '自动编排的完整表演：开场 → 多个段落 → 压轴齐放',
   };
   const footHints = {
-    manual: '点击夜空燃放 · 拖拽旋转视角 · 滚轮推拉 · 右键拖拽平移 · 空格快射 · F 冻结时间',
+    manual: '点击夜空燃放 · 拖拽旋转视角 · 滚轮推拉 · 右键拖拽平移 · 空格快射 · C 电影运镜 · F 冻结时间',
     layout: '点击水面布置炮位 · 右键点击删除 · 点击夜空试放 · 拖拽旋转视角',
-    auto: '自动表演中 · 点击夜空可随时加放 · 拖拽旋转视角 · F 冻结时间后可绕着烟花看',
+    auto: '自动表演中 · 点击夜空可随时加放 · 拖拽接管镜头，C 恢复运镜 · F 冻结时间后可绕着烟花看',
   };
   function setMode(mode) {
-    if (mode === 'layout' && state.mode !== 'layout') cam.preset('aerial');     // 俯视水面才方便摆炮位
+    if (mode === 'layout' && state.mode !== 'layout') { setCine(false); cam.preset('aerial'); }     // 俯视水面才方便摆炮位
     state.mode = mode;
     $('modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     $('modeHint').textContent = modeHints[mode];
     $('footHint').textContent = footHints[mode];
     $('layoutPanel').style.display = mode === 'layout' ? '' : 'none';
-    if (mode === 'auto') show.start(); else show.stop();
+    if (mode === 'auto') { if (!show.active) setCine(true); show.start(); } else { show.stop(); if (cam.cine) setCine(false); }
   }
   $('modeSeg').querySelectorAll('button').forEach(btn => { btn.onclick = () => { SFX.unlock(); setMode(btn.dataset.mode); }; });
 
@@ -382,10 +392,12 @@
   Object.entries(FW.CAM_PRESETS).forEach(([id, p], i) => {
     const b = document.createElement('button');
     b.textContent = p.name; b.title = `快捷键 ${i + 1}`;
-    b.onclick = () => cam.preset(id);
+    b.onclick = () => { setCine(false); cam.preset(id); };
     camRow.appendChild(b);
   });
-  $('orbitToggle').onchange = e => (cam.autoOrbit = e.target.checked);
+  function setCine(v) { cam.setCine(v); $('cineToggle').checked = v; if (v) $('orbitToggle').checked = false; }
+  $('cineToggle').onchange = e => setCine(e.target.checked);
+  $('orbitToggle').onchange = e => { if (e.target.checked) setCine(false); cam.autoOrbit = e.target.checked; };
 
   // 时间
   function setFrozen(v) {
@@ -419,6 +431,7 @@
   $('soundToggle').onchange = e => { SFX.enabled = e.target.checked; if (e.target.checked) SFX.unlock(); };
   $('delayToggle').onchange = e => (SFX.delay = e.target.checked);
   $('flashToggle').onchange = e => (sim.lightsOn = e.target.checked);
+  $('ledToggle').onchange = e => (renderer.opt.led = e.target.checked);
   $('reflToggle').onchange = e => (renderer.opt.reflection = e.target.checked);
   $('smokeToggle').onchange = e => { renderer.opt.smoke = sim.smokeOn = e.target.checked; if (!e.target.checked) sim.smoke.length = 0; };
 
@@ -434,9 +447,10 @@
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
     if (e.code === 'Space') { if (!e.repeat) { e.preventDefault(); SFX.unlock(); fireRandom(); } }
     else if (e.code === 'KeyF') setFrozen(!state.frozen);
-    else if (e.code === 'KeyR') { cam.autoOrbit = !cam.autoOrbit; $('orbitToggle').checked = cam.autoOrbit; }
+    else if (e.code === 'KeyC') setCine(!cam.cine);
+    else if (e.code === 'KeyR') { if (cam.cine) setCine(false); cam.autoOrbit = !cam.autoOrbit; $('orbitToggle').checked = cam.autoOrbit; }
     else if (e.code === 'KeyH') document.body.classList.toggle('ui-hidden');
-    else if (/^Digit[1-6]$/.test(e.code)) cam.preset(presetIds[+e.code.slice(5) - 1]);
+    else if (/^Digit[1-9]$/.test(e.code)) { setCine(false); cam.preset(presetIds[+e.code.slice(5) - 1]); }
   });
 
   /* ---------- 启动 ---------- */
@@ -451,4 +465,5 @@
   sim.at(0.3, () => fireAt([0, 215, 0], { typeId: 'kamuro', caliber: 8, palette: G.gold }));
   sim.at(1.6, () => fireAt([-120, 170, 10], { typeId: 'peony', caliber: 6, palette: G.redgold }));
   sim.at(2.3, () => fireAt([125, 180, -10], { typeId: 'chrys', caliber: 6, palette: G.blue }));
+  sim.at(6.5, () => { if (state.mode === 'manual') sim.launch({ x: 0, z: 0, typeId: 'dragon', palette: G.redgold, caliber: 8 }); });
 })();

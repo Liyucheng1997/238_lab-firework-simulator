@@ -139,8 +139,31 @@ const SFX = (() => {
     n.connect(f).connect(g).connect(o.node); n.start(t); n.stop(t + dur + 0.05);
   }
 
+  /** 金龙腾空：低沉的吼声（锯齿波 + 噪声经共振峰滑动）与三记大鼓 */
+  function dragon(p) {
+    if (!enabled || !ensure()) return;
+    const o = spatial(p, 0.7), t = o.t;
+    const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 2.2;
+    f1.frequency.setValueAtTime(180, t); f1.frequency.linearRampToValueAtTime(620, t + 0.9); f1.frequency.exponentialRampToValueAtTime(140, t + 3.0);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.3, t + 0.5); g.gain.setValueAtTime(1.3, t + 1.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+    f1.connect(g).connect(o.node);
+    for (const d of [1, 1.013, 0.502]) {
+      const s = ctx.createOscillator(); s.type = 'sawtooth';
+      s.frequency.setValueAtTime(62 * d, t); s.frequency.linearRampToValueAtTime(118 * d, t + 0.9); s.frequency.exponentialRampToValueAtTime(46 * d, t + 3.0);
+      const sg = ctx.createGain(); sg.gain.value = 0.35; s.connect(sg).connect(f1); s.start(t); s.stop(t + 3.3);
+    }
+    const n = track(noise(), 3.3), ng = ctx.createGain(); ng.gain.value = 0.5; n.connect(ng).connect(f1); n.start(t); n.stop(t + 3.3);
+    for (let i = 0; i < 3; i++) {
+      const q = t + i * 0.55, s = ctx.createOscillator(), dg = ctx.createGain();
+      s.frequency.setValueAtTime(120, q); s.frequency.exponentialRampToValueAtTime(48, q + 0.25);
+      dg.gain.setValueAtTime(1.1, q); dg.gain.exponentialRampToValueAtTime(0.0001, q + 0.7);
+      s.connect(dg).connect(o.node); s.start(q); s.stop(q + 0.75);
+    }
+  }
+
   return {
-    lift, burst, pop, crackle, fountain,
+    lift, burst, pop, crackle, fountain, dragon,
     unlock: ensure,
     setListener(pos, r) { lis = pos; right = r; },
     set enabled(v) { enabled = v; },

@@ -8,6 +8,7 @@
 
 (() => {
   const G = FW.G;
+  FW.STAR_CAP = 72000;     // 渲染缓冲：星体 + 上升弹体 + 金龙 + 船灯车灯
   const CH_SHIFT = 11, CH = 1 << CH_SHIFT, CH_MASK = CH - 1;
 
   /* ---------- 火星环形缓冲（每粒 16 个 float） ---------- */
@@ -235,7 +236,7 @@
     }
     addSmoke(x, y, z, vx, vy, vz, size, grow, alpha, life) {
       if (!this.smokeOn) return;
-      if (this.smoke.length >= 420) this.smoke.shift();
+      if (this.smoke.length >= 600) this.smoke.shift();
       this.smoke.push({ x, y, z, vx, vy, vz, size, grow, alpha, life, age: 0, seed: Math.random(), rot: Math.random() * 6.28 });
     }
     /** 一团向外喷溅的余烬火星 */
@@ -304,13 +305,14 @@
       const lr = B.ln ? B.lr / l : 1, lg = B.ln ? B.lg / l : 0.7, lb = B.ln ? B.lb / l : 0.4;
       this.flash(B.x, B.y, B.z, R * 0.30 * (type.flash || 1), 4 + cal * 0.8);
       this.addLight(B.x, B.y, B.z, lr, lg, lb, s * s * (type.lum || 1), Math.max(0.6, B.T * 0.9), 2.2, R);
-      const ns = Math.round(3 + cal * 0.7);
+      const ns = Math.round(6 + cal * 1.3);
       const d = [0, 0, 0];
       for (let i = 0; i < ns; i++) {
         FW.randDir(d);
-        const rr = R * 0.16 * Math.random();
-        this.addSmoke(B.x + d[0] * rr, B.y + d[1] * rr, B.z + d[2] * rr, d[0] * 5, d[1] * 5, d[2] * 5,
-          R * (0.14 + 0.10 * Math.random()), R * 0.06, 0.06 + 0.05 * Math.random(), 9 + Math.random() * 8);
+        // 开包药的烟被药珠拖着向外卷开：越靠外越薄、越大
+        const q = Math.random(), rr = R * (0.05 + 0.20 * q), v = R * (0.10 + 0.30 * q);
+        this.addSmoke(B.x + d[0] * rr, B.y + d[1] * rr, B.z + d[2] * rr, d[0] * v, d[1] * v, d[2] * v,
+          R * (0.16 + 0.16 * Math.random()), R * (0.09 + 0.07 * q), 0.16 - 0.08 * q, 10 + Math.random() * 10);
       }
       this.lastBurst = { type, cal, height: B.y, radius: R, v0: sh.v0, fuse: sh.age };
       this.onEvent('burst', { x: B.x, y: B.y, z: B.z, cal, type });
@@ -468,7 +470,7 @@
     fillRender(out) {
       const t = this.time, tq = Math.floor(t * 45) * 12.9898;
       let o = 0;
-      const max = out.length / 16 - 400;
+      const max = this.cap;
       for (let i = 0, n = Math.min(this.n, max); i < n; i++) {
         const age = this.age[i];
         if (age <= 0) continue;
@@ -489,6 +491,7 @@
           if (u < ch.at) { r = this.r[i]; g = this.g[i]; b = this.b[i]; br *= ch.dim; }
           else { r = this.r2[i]; g = this.g2[i]; b = this.b2[i]; if (u < ch.at + ch.gap) br *= 0.08; }   // 变色药层之间的暗燃间隙
         } else { r = this.r[i]; g = this.g[i]; b = this.b[i]; }
+        if (age < 0.22) { const w = 1 - age / 0.22, m = (r + g + b) * 0.45 * w; r = r * (1 - w) + m * 1.0; g = g * (1 - w) + m * 0.9; b = b * (1 - w) + m * 0.75; br *= 1 + w * 1.2; }     // 刚点燃时药珠表面是白热的
         out[o] = this.px[i]; out[o + 1] = this.py[i]; out[o + 2] = this.pz[i]; out[o + 3] = t;
         out[o + 4] = this.vx[i]; out[o + 5] = this.vy[i]; out[o + 6] = this.vz[i]; out[o + 7] = 1e9;
         out[o + 8] = r * br; out[o + 9] = g * br; out[o + 10] = b * br; out[o + 11] = sp.size * 1.35;
@@ -502,17 +505,18 @@
         out[o + 12] = 0; out[o + 13] = 0; out[o + 14] = 4; out[o + 15] = 0.5;
         o += 16;
       }
+      for (const e of this.emitters) if (e.fill) o = e.fill(out, o, t, e);
       return o / 16;
     }
 
     fillSmoke(out) {
       let o = 0;
-      const max = out.length / 8;
+      const max = out.length / 8, thin = 1 / (1 + this.smoke.length / 130);      // 烟团越多单团越薄，总遮挡量趋于饱和
       for (let i = 0, n = Math.min(this.smoke.length, max); i < n; i++) {
         const s = this.smoke[i], u = s.age / s.life;
         out[o] = s.x; out[o + 1] = s.y; out[o + 2] = s.z; out[o + 3] = s.size;
-        out[o + 4] = s.alpha * Math.min(1, s.age / 0.5) * Math.pow(1 - u, 1.4);
-        out[o + 5] = s.seed; out[o + 6] = s.rot + s.age * 0.05; out[o + 7] = 0;
+        out[o + 4] = s.alpha * 1.15 * thin * Math.min(1, s.age / 0.5) * Math.pow(1 - u, 1.4);
+        out[o + 5] = s.seed; out[o + 6] = s.rot + s.age * 0.05; out[o + 7] = s.age;
         o += 8;
       }
       return o / 8;
@@ -528,10 +532,13 @@
         L.I = L.I0 * (L.flash * Math.exp(-L.age / 0.06) + Math.pow(1 - u, 1.3));
       }
       const top = this.lights.length > 8 ? this.lights.slice().sort((a, b) => b.I - a.I).slice(0, 8) : this.lights;
+      // 人眼适应：同时开花越多，每一团光对环境的照明就相应压低，压轴齐放时才不会一片死白
+      let tot = 0; for (const L of top) tot += L.I * (L.r + L.g + L.b) * 0.5;
+      const adapt = 1 / (1 + Math.max(0, tot - 1.2) * 0.30);
       for (let i = 0; i < top.length; i++) {
         const L = top[i];
         lp[i * 4] = L.x; lp[i * 4 + 1] = L.y; lp[i * 4 + 2] = L.z; lp[i * 4 + 3] = L.R;
-        lc[i * 3] = L.r * L.I; lc[i * 3 + 1] = L.g * L.I; lc[i * 3 + 2] = L.b * L.I;
+        lc[i * 3] = L.r * L.I * adapt; lc[i * 3 + 1] = L.g * L.I * adapt; lc[i * 3 + 2] = L.b * L.I * adapt;
       }
     }
 

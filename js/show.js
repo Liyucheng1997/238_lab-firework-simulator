@@ -33,7 +33,7 @@
     }
     makeCycle() {
       const mid = shuffle(['singles', 'volley', 'chase', 'fan', 'willow', 'pattern', 'crackle', 'senrin', 'singles', 'volley']).slice(0, 6);
-      return ['opening', ...mid, 'finale'];
+      return ['opening', ...mid, 'dragon', 'finale'];
     }
 
     /** 让一发礼花弹在 tb 时刻开花 */
@@ -121,6 +121,13 @@
       for (let i = 0; i < 3; i++) this.shell(t + i * 2.2, { type: 'senrin', cal: pick([8, 10]), x: (i - 1) * 70, pal: pal('rainbow') });
       this.shell(t + 4.6, { type: 'leaves', cal: 8, x: rand(-40, 40) });
       return 7.8;
+    }
+    /** 金龙出水：两侧喷泉铺底，龙腾空后只留几朵小花衬托 */
+    dragon(t) {
+      for (const x of [-96, -64, 64, 96]) { this.ground(t, { type: 'fountain', x, pal: pal('gold'), cal: 6 }); this.ground(t + 15, { type: 'fountain', x, pal: pal('gold'), cal: 6 }); }
+      this.ground(t + 0.8, { type: 'dragon', x: 0, pal: pal('redgold') });
+      for (let i = 0; i < 6; i++) this.shell(t + 8 + i * 2.2, { type: 'peony', cal: 3, x: (i & 1 ? 1 : -1) * rand(70, 112), pal: anyPal(), h: 0.75 });
+      return 25.5;
     }
     finale(t) {
       const types = ['peony', 'chrys', 'crackle', 'strobe', 'peony', 'double', 'chrys', 'half'];

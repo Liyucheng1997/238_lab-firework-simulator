@@ -17,8 +17,10 @@
     palm: { rate: 320, life0: 0.5, life1: 1.5, kind: 0, T0: 2.35, T1: 1.1, inten: 10, size: 0.36, inherit: 0.12, spread: 2.0, k: 3.5, fall: 3, taper: 0.3 },
     comet: { rate: 420, life0: 0.4, life1: 1.3, kind: 0, T0: 2.4, T1: 1.1, inten: 10, size: 0.36, inherit: 0.10, spread: 2.2, k: 3.5, fall: 3, taper: 0 },
     short: { rate: 75, life0: 0.12, life1: 0.38, kind: 0, T0: 2.2, T1: 1.2, inten: 8, size: 0.3, inherit: 0.10, spread: 0.6, k: 5, fall: 2, taper: 0 },
+    petal: { rate: 34, life0: 0.25, life1: 0.75, kind: 1, color: null, inten: 0.55, size: 0.26, inherit: 0.10, spread: 0.7, k: 4, fall: 1.8, taper: 0.7 },
     self: { rate: 70, life0: 0.15, life1: 0.45, kind: 1, color: null, inten: 0.9, size: 0.3, inherit: 0.08, spread: 0.7, k: 5, fall: 2, taper: 0 },
   };
+  FW.TAIL = TAIL;
   /* 升空段的尾迹 */
   FW.RISE = {
     none: null,
@@ -31,7 +33,7 @@
   /** 星体规格（默认值） */
   const mk = o => Object.assign({
     size: 0.75,        // 视觉半径 m（含眩光）
-    inten: 5.2,        // HDR 亮度
+    inten: 6.6,        // HDR 亮度
     shrink: 0.6,       // 燃烧失重导致的阻力增长
     gscale: 1,
     tail: null, tailMul: 1, tailComp: 1,
@@ -42,6 +44,7 @@
     onEnd: null, dark: false,
   }, o);
 
+  FW.starSpec = mk;
   const cs = cal => Math.pow(cal / 6, 1.4);          // 药珠数量随弹径的缩放
   const colFn = (pal, key) => {
     if (pal.rainbow && key === 'a') return () => FW.pick(FW.RAINBOW);
@@ -127,8 +130,8 @@
       build(S, B) {
         const change = !B.pal.rainbow && Math.random() < 0.45;
         S.burstSphere(B, {
-          n: 300 * cs(B.cal), R: B.R, T: 1.7 + B.cal * 0.16, beta: 2.7, color: colFn(B.pal, 'a'), color2: change ? colFn(B.pal, 'b') : null,
-          spec: mk({ change: change ? { at: 0.5, gap: 0.05, dim: 1 } : null }),
+          n: 400 * cs(B.cal), R: B.R, T: 1.7 + B.cal * 0.16, beta: 2.7, color: colFn(B.pal, 'a'), color2: change ? colFn(B.pal, 'b') : null,
+          spec: mk({ tail: TAIL.petal, change: change ? { at: 0.5, gap: 0.05, dim: 1 } : null }),
         });
       },
     },
@@ -139,7 +142,7 @@
       build(S, B) {
         const tip = Math.random() < 0.6, a = colFn(B.pal, 'a'), m = metal(B.pal);
         S.burstSphere(B, {
-          n: 230 * cs(B.cal), R: B.R, T: 2.3 + B.cal * 0.17, beta: 2.9, color: tip ? () => m : a, color2: tip ? a : null,
+          n: 270 * cs(B.cal), R: B.R, T: 2.3 + B.cal * 0.17, beta: 2.9, color: tip ? () => m : a, color2: tip ? a : null,
           spec: mk({ tail: B.pal.silver ? TAIL.silver : TAIL.charcoal, change: tip ? { at: 0.6, gap: 0.03, dim: 0.4 } : null }),
         });
       },
@@ -190,7 +193,7 @@
       principle: '芯入弹（八重芯）：弹壳内像套娃一样分层装填，每层药珠外各有一层开包药。越靠内的药珠离爆心越近、被壳层约束越强，获得的速度越小，于是爆开后形成同心的多色球。8 寸以上的大弹可以做到三重。',
       build(S, B) {
         const a = colFn(B.pal, 'a'), b = colFn(B.pal, 'b'), T = 1.9 + B.cal * 0.16, tails = Math.random() < 0.5;
-        S.burstSphere(B, { n: 250 * cs(B.cal), R: B.R, T, beta: 2.8, color: a, spec: mk({ tail: tails ? TAIL.lite : null }) });
+        S.burstSphere(B, { n: 300 * cs(B.cal), R: B.R, T, beta: 2.8, color: a, spec: mk({ tail: tails ? TAIL.lite : TAIL.petal }) });
         S.burstSphere(B, { n: 110 * cs(B.cal), R: B.R * 0.47, T: T * 0.92, color: b, spec: mk({ inten: 3.8 }) });
         if (B.cal >= 8) S.burstSphere(B, { n: 46 * cs(B.cal), R: B.R * 0.21, T: T * 0.85, color: () => C.white, spec: mk({ inten: 3.6 }) });
       },
@@ -201,7 +204,7 @@
       principle: '双色弹：装填时把弹壳的两个半球分别填入不同配方的药珠再合拢。由于药珠的飞行方向就是它在壳内的位置方向，爆开后两种颜色泾渭分明。',
       build(S, B) {
         const ax = FW.randDir(), a = FW.pick(B.pal.a), b = FW.pick(B.pal.b);
-        S.burstSphere(B, { n: 300 * cs(B.cal), R: B.R, T: 1.8 + B.cal * 0.16, color: d => (dot(d, ax) > 0 ? a : b), spec: mk() });
+        S.burstSphere(B, { n: 380 * cs(B.cal), R: B.R, T: 1.8 + B.cal * 0.16, color: d => (dot(d, ax) > 0 ? a : b), spec: mk({ tail: TAIL.petal }) });
       },
     },
     {

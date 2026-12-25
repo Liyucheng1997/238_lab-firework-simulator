@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>焰火 · 烟花模拟器</title>
-<link rel="stylesheet" href="css/style.css?v=2.0.0">
+<link rel="stylesheet" href="css/style.css?v=3.0.0">
 </head>
 <body>
   <canvas id="glCanvas"></canvas>
@@ -84,7 +84,10 @@
       <section class="ctrl-group">
         <h2>镜头</h2>
         <div class="btn-grid" id="camRow"></div>
-        <label class="switch-row" style="margin-top:10px"><input type="checkbox" id="orbitToggle"> 环绕巡航（R）</label>
+        <div class="toggle-grid" style="margin-top:10px">
+          <label class="switch-row"><input type="checkbox" id="cineToggle"> 电影运镜（C）</label>
+          <label class="switch-row"><input type="checkbox" id="orbitToggle"> 环绕巡航（R）</label>
+        </div>
       </section>
 
       <section class="ctrl-group">
@@ -138,6 +141,7 @@
         <label class="switch-row"><input type="checkbox" id="flashToggle" checked> 空间光照</label>
         <label class="switch-row"><input type="checkbox" id="reflToggle" checked> 水面倒影</label>
         <label class="switch-row"><input type="checkbox" id="smokeToggle" checked> 硝烟</label>
+        <label class="switch-row"><input type="checkbox" id="ledToggle" checked> 城市灯光秀</label>
       </section>
 
     </div>
@@ -208,14 +212,17 @@
   <div class="hud" id="hud"><div id="hudShell"></div><div id="hudStat"></div></div>
   <footer class="foot-hint" id="footHint"></footer>
 
-  <script src="js/core.js?v=2.0.0"></script>
-  <script src="js/shaders.js?v=2.0.0"></script>
-  <script src="js/audio.js?v=2.0.0"></script>
-  <script src="js/sim.js?v=2.0.0"></script>
-  <script src="js/shells.js?v=2.0.0"></script>
-  <script src="js/camera.js?v=2.0.0"></script>
-  <script src="js/renderer.js?v=2.0.0"></script>
-  <script src="js/show.js?v=2.0.0"></script>
-  <script src="js/main.js?v=2.0.0"></script>
+  <script src="js/core.js?v=3.0.0"></script>
+  <script src="js/shaders.js?v=3.0.0"></script>
+  <script src="js/audio.js?v=3.0.0"></script>
+  <script src="js/sim.js?v=3.0.0"></script>
+  <script src="js/shells.js?v=3.0.0"></script>
+  <script src="js/dragon.js?v=3.0.0"></script>
+  <script src="js/geom.js?v=3.0.0"></script>
+  <script src="js/world.js?v=3.0.0"></script>
+  <script src="js/camera.js?v=3.0.0"></script>
+  <script src="js/renderer.js?v=3.0.0"></script>
+  <script src="js/show.js?v=3.0.0"></script>
+  <script src="js/main.js?v=3.0.0"></script>
 </body>
 </html>
